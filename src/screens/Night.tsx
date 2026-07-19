@@ -213,9 +213,15 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
       victimSurvivesByConversion,
       game.nightNumber,
     )
-    const deaths = computeNightDeaths(outcomePlayers, roles, draft, wolfVictimDiesNow, game.nightNumber)
+    const { deaths, players: playersAfterDeaths } = computeNightDeaths(
+      outcomePlayers,
+      roles,
+      draft,
+      wolfVictimDiesNow,
+      game.nightNumber,
+    )
     const qState = createDeathQueue(deaths)
-    runQueue(outcomePlayers, qState, [])
+    runQueue(playersAfterDeaths, qState, [])
   }
 
   if (phase === 'result') {

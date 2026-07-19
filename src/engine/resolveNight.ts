@@ -82,13 +82,43 @@ export function resolveWolfVictimOutcome(
   return { players: workingPlayers, wolfVictimDiesNow: true }
 }
 
+/**
+ * Già Làng's one-time immunity guards the wolf pack's own bite upstream, in
+ * resolveWolfVictimOutcome, before a death ever reaches this function — but a
+ * kill that lands here directly (Witch's poison, Sói Trắng, Cô Bé Tí Hí being
+ * caught, a Lực Sỹ's delayed bite finalizing) bypassed it entirely. The
+ * immunity is meant to shield against any single night-kill, not just teeth,
+ * so it's applied uniformly here too, still consumed only once.
+ */
+function applyElderImmunity(
+  deaths: DeathEvent[],
+  players: Player[],
+  roles: Record<string, RoleDefinition>,
+): { deaths: DeathEvent[]; players: Player[] } {
+  const workingPlayers = players.map((p) => ({ ...p }))
+  const survivingDeaths = deaths.filter((death) => {
+    const victim = workingPlayers.find((p) => p.id === death.playerId)
+    const victimRole = victim ? roles[victim.roleId] : undefined
+    if (
+      victim &&
+      victimRole?.passive?.includes('elderImmunity') &&
+      !victim.usedPowers.includes('elderImmunity')
+    ) {
+      victim.usedPowers = [...victim.usedPowers, 'elderImmunity']
+      return false
+    }
+    return true
+  })
+  return { deaths: survivingDeaths, players: workingPlayers }
+}
+
 export function computeNightDeaths(
   players: Player[],
   roles: Record<string, RoleDefinition>,
   actions: NightActionState,
   wolfVictimDiesNow: boolean,
   nightNumber: number,
-): DeathEvent[] {
+): { deaths: DeathEvent[]; players: Player[] } {
   const deaths: DeathEvent[] = []
   const wolfVictimId = actions.wolfTargetId
 
@@ -131,5 +161,5 @@ export function computeNightDeaths(
     }
   }
 
-  return deaths
+  return applyElderImmunity(deaths, players, roles)
 }

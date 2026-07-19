@@ -151,7 +151,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     id: 'elder',
     name: 'Già Làng',
     team: 'village',
-    description: 'Tránh được 1 lần cắn của Sói trong suốt ván.',
+    description: 'Tránh được 1 lần bị giết vào ban đêm (Sói cắn, trúng độc, ...) trong suốt ván.',
     actionType: 'none',
     oncePerGame: true,
     nightOrder: 10,
