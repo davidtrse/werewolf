@@ -8,6 +8,14 @@ export function suggestWinner(
   players: Player[],
   roles: Record<string, RoleDefinition>,
 ): string | null {
+  const lynchedTanner = players.find(
+    (p) => !p.alive && p.deathCause === 'lynch' && roles[p.roleId]?.passive?.includes('winsIfLynched'),
+  )
+  if (lynchedTanner) {
+    const roleName = roles[lynchedTanner.roleId].name
+    return `${lynchedTanner.name} (${roleName}) đã bị dân làng treo cổ đúng như mong muốn — ${roleName} thắng!`
+  }
+
   const alive = players.filter((p) => p.alive)
   if (alive.length === 0) return 'Không còn ai sống sót — ván đấu hoà.'
 

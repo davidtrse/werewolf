@@ -22,6 +22,7 @@ export type PassiveEffect =
   | 'elderImmunity'
   | 'delayedWolfBite'
   | 'sealsWolvesOnDeath'
+  | 'winsIfLynched'
 
 export interface RoleDefinition {
   id: string

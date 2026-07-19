@@ -157,4 +157,14 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     nightOrder: 10,
     passive: ['elderImmunity'],
   },
+  {
+    id: 'tanner',
+    name: 'Chán Đời',
+    team: 'neutral',
+    description:
+      'Phe thứ ba, không thuộc phe Sói hay Dân làng, không có khả năng đặc biệt ban đêm. Chỉ thắng khi bị dân làng treo cổ (vote) vào ban ngày — nếu điều đó xảy ra, Chán Đời thắng ngay lập tức bất kể phe nào khác đang chiếm ưu thế.',
+    actionType: 'none',
+    nightOrder: 1000,
+    passive: ['winsIfLynched'],
+  },
 ]
