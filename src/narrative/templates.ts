@@ -24,6 +24,16 @@ export const TEMPLATES: Record<string, string[]> = {
     'Không một bóng người nào gục ngã đêm nay, nhưng sự im lặng ấy lại khiến ai cũng bất an.',
     'Đêm trôi qua êm đềm đến lạ, như thể cả bầy Sói cũng đang nín thở chờ đợi.',
   ],
+  'convert-cursed': [
+    '{a} bị Sói cắn trúng, nhưng thay vì gục ngã, {a} đã âm thầm hoá thành một con Sói.',
+    'Vết cắn không hề giết chết {a} — thay vào đó, bóng tối đã biến {a} thành đồng loại của chính kẻ tấn công mình.',
+    'Không ai hay biết, nhưng {a} đêm nay đã bí mật gia nhập phe Sói sau vết cắn định mệnh.',
+  ],
+  'convert-alpha': [
+    'Sói Chúa đã dùng quyền năng của mình: thay vì giết, {a} đã bị biến thành Sói ngay trong đêm.',
+    '{a} không hề hay biết mình vừa bị Sói Chúa biến thành đồng loại của bầy Sói.',
+    'Một quyết định lạnh lùng từ Sói Chúa đã khiến {a} trở thành kẻ thù mới của cả làng, dù chẳng ai hay.',
+  ],
   'cupid-pair': [
     '{a} và {b} bất ngờ được Cupid se duyên trong đêm đầu tiên, một sợi dây định mệnh ràng buộc hai trái tim từ đây.',
     'Mũi tên của Cupid đã bắn trúng {a} và {b}, gắn kết số phận của hai người mãi mãi.',

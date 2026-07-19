@@ -99,7 +99,7 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
             <strong>{hunter?.name}</strong> (Thợ săn) vừa qua đời. Chọn người bị bắn theo:
           </p>
           <PlayerPicker
-            players={workingPlayers.filter((p) => p.alive)}
+            players={workingPlayers}
             value={hunterTarget}
             onChange={setHunterTarget}
             excludeIds={hunter ? [hunter.id] : []}
@@ -173,7 +173,7 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
       <section className="rounded-xl bg-slate-800 p-4">
         <h2 className="mb-2 font-medium text-slate-200">Ai bị dân làng vote treo cổ hôm nay?</h2>
         <PlayerPicker
-          players={alivePlayers}
+          players={game.players}
           value={lynchTargetId}
           onChange={setLynchTargetId}
           noneLabel="Không ai bị treo (hoà phiếu)"

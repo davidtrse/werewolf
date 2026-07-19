@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { GameState, LogEntry, NightActionState, Player, RoleDefinition } from '../types'
 import { PlayerPicker } from '../components/PlayerPicker'
 import { ScreenHeader } from '../components/ScreenHeader'
@@ -85,6 +85,10 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   const [finalPlayers, setFinalPlayers] = useState<Player[]>([])
   const [winnerText, setWinnerText] = useState<string | null>(null)
   const [wolfSealNext, setWolfSealNext] = useState<number | null>(null)
+  // useRef, not useState: startResolution() -> runQueue() -> finalize() can all
+  // run synchronously in the same call stack, and finalize() needs this value
+  // before a state update from startResolution would have flushed.
+  const conversionInfoRef = useRef<{ playerId: string; alpha: boolean } | null>(null)
 
   const nightStory = useMemo(
     () => generateNightStory(finalLogs, finalPlayers, game.nightNumber),
@@ -164,6 +168,16 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
         playerIds: [],
       })
     }
+    if (conversionInfoRef.current) {
+      allLogs.unshift({
+        id: `log-convert-${Date.now()}`,
+        night: game.nightNumber,
+        day: 0,
+        phase: 'night',
+        type: conversionInfoRef.current.alpha ? 'convert-alpha' : 'convert-cursed',
+        playerIds: [conversionInfoRef.current.playerId],
+      })
+    }
 
     const suggestion = suggestWinner(players, roles)
     setFinalPlayers(players)
@@ -193,6 +207,10 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
     }
 
     const { players: convertedPlayers, victimSurvivesByConversion } = applyNightConversions(players, roles, draft)
+    conversionInfoRef.current =
+      victimSurvivesByConversion && draft.wolfTargetId
+        ? { playerId: draft.wolfTargetId, alpha: Boolean(draft.alphaConvert) }
+        : null
     const { players: outcomePlayers, wolfVictimDiesNow } = resolveWolfVictimOutcome(
       convertedPlayers,
       roles,
@@ -223,7 +241,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
             <strong>{hunter?.name}</strong> (Thợ săn) vừa qua đời. Chọn người bị bắn theo trước khi tắt thở:
           </p>
           <PlayerPicker
-            players={workingPlayers.filter((p) => p.alive)}
+            players={workingPlayers}
             value={hunterTarget}
             onChange={setHunterTarget}
             excludeIds={hunter ? [hunter.id] : []}
@@ -324,8 +342,13 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
     }
   }
 
-  const wolfTeamAlive = alivePlayers.filter((p) => roles[p.roleId]?.team === 'wolf')
-  const nonWolfAlive = alivePlayers.filter((p) => roles[p.roleId]?.team !== 'wolf')
+  // Target pickers below deliberately show the FULL roster (dead players included,
+  // undistinguished from the living) rather than filtering to alivePlayers. If the
+  // phone gets passed to a role for their own turn, a name quietly missing from the
+  // list would out that player as dead before the GM has revealed it. Selecting an
+  // already-dead player is a harmless no-op in the death queue.
+  const wolfTeamAll = effectivePlayers.filter((p) => roles[p.roleId]?.team === 'wolf')
+  const nonWolfAll = effectivePlayers.filter((p) => roles[p.roleId]?.team !== 'wolf')
   const alphaAvailable = alivePlayers.find(
     (p) => roles[p.roleId]?.passive?.includes('alphaConvert') && !p.usedPowers.includes('alphaConvert'),
   )
@@ -349,7 +372,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
         <div className="rounded-xl bg-slate-800 p-4">
           <p className="mb-3 text-slate-200">
             {step.assignRoles.some((r) => r.team === 'wolf')
-              ? 'Cả phe Sói mở mắt nhận nhau. Xác nhận ai đang cầm từng vai, rồi quyết định luôn bên dưới:'
+              ? 'Cả phe Sói mở mắt nhận nhau:'
               : `${step.assignRoles.map((r) => r.name).join(', ')} thức dậy lần đầu. Xác nhận ai đang cầm vai này${
                   step.actionType !== 'none' ? ', rồi hành động luôn bên dưới' : ''
                 }:`}
@@ -383,7 +406,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
                 <p className="mb-2 text-slate-200">Chọn 2 người trở thành một cặp đôi:</p>
                 <div className="flex flex-col gap-2">
                   <PlayerPicker
-                    players={alivePlayers}
+                    players={effectivePlayers}
                     value={draft.cupidLoverIds?.[0]}
                     onChange={(id) =>
                       setDraft({ ...draft, cupidLoverIds: [id ?? '', draft.cupidLoverIds?.[1] ?? ''] })
@@ -391,7 +414,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
                     excludeIds={draft.cupidLoverIds?.[1] ? [draft.cupidLoverIds[1]] : []}
                   />
                   <PlayerPicker
-                    players={alivePlayers}
+                    players={effectivePlayers}
                     value={draft.cupidLoverIds?.[1]}
                     onChange={(id) =>
                       setDraft({ ...draft, cupidLoverIds: [draft.cupidLoverIds?.[0] ?? '', id ?? ''] })
@@ -406,7 +429,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               <>
                 <p className="mb-2 text-slate-200">Sói Trắng chọn một Sói khác để giết:</p>
                 <PlayerPicker
-                  players={wolfTeamAlive.filter((p) => !roles[p.roleId]?.everyOtherNight)}
+                  players={wolfTeamAll.filter((p) => !roles[p.roleId]?.everyOtherNight)}
                   value={draft.whiteWolfTargetId}
                   onChange={(id) => setDraft({ ...draft, whiteWolfTargetId: id })}
                 />
@@ -417,7 +440,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               <>
                 <p className="mb-2 text-slate-200">Bảo vệ chọn một người để che chắn đêm nay:</p>
                 <PlayerPicker
-                  players={alivePlayers}
+                  players={effectivePlayers}
                   value={draft.guardTargetId}
                   onChange={(id) => setDraft({ ...draft, guardTargetId: id })}
                   excludeIds={game.guardLastTargetId ? [game.guardLastTargetId] : []}
@@ -432,7 +455,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               <>
                 <p className="mb-2 text-slate-200">Bầy Sói chọn nạn nhân đêm nay:</p>
                 <PlayerPicker
-                  players={nonWolfAlive}
+                  players={nonWolfAll}
                   value={draft.wolfTargetId}
                   onChange={(id) => setDraft({ ...draft, wolfTargetId: id })}
                 />
@@ -452,7 +475,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
             {step.actionType === 'witch' && (
               <>
                 <p className="mb-2 text-slate-200">
-                  Sói vừa chọn: <strong>{alivePlayers.find((p) => p.id === draft.wolfTargetId)?.name ?? '—'}</strong>
+                  Sói vừa chọn: <strong>{effectivePlayers.find((p) => p.id === draft.wolfTargetId)?.name ?? '—'}</strong>
                 </p>
                 {game.witchPotions.heal && draft.wolfTargetId && (
                   <label className="mb-3 flex items-center gap-2 text-sm text-slate-300">
@@ -468,7 +491,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
                   <>
                     <p className="mb-1 text-sm text-slate-300">Dùng bình độc lên (tuỳ chọn):</p>
                     <PlayerPicker
-                      players={alivePlayers}
+                      players={effectivePlayers}
                       value={draft.witchPoisonTargetId}
                       onChange={(id) => setDraft({ ...draft, witchPoisonTargetId: id })}
                       noneLabel="Không dùng độc"
@@ -482,17 +505,16 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               <>
                 <p className="mb-2 text-slate-200">Tiên tri soi một người:</p>
                 <PlayerPicker
-                  players={alivePlayers}
+                  players={effectivePlayers}
                   value={draft.seerTargetId}
                   onChange={(id) => setDraft({ ...draft, seerTargetId: id })}
                 />
                 {draft.seerTargetId && (
                   <p className="mt-2 text-sm text-amber-300">
-                    → {alivePlayers.find((p) => p.id === draft.seerTargetId)?.name} là{' '}
-                    {roles[alivePlayers.find((p) => p.id === draft.seerTargetId)!.roleId]?.team === 'wolf'
+                    → {effectivePlayers.find((p) => p.id === draft.seerTargetId)?.name} là{' '}
+                    {roles[effectivePlayers.find((p) => p.id === draft.seerTargetId)!.roleId]?.team === 'wolf'
                       ? 'SÓI'
                       : 'KHÔNG phải Sói'}{' '}
-                    (chỉ báo riêng cho quản trò)
                   </p>
                 )}
               </>
@@ -502,7 +524,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               <>
                 <p className="mb-2 text-slate-200">Gái điếm bí mật đi thăm một người:</p>
                 <PlayerPicker
-                  players={alivePlayers}
+                  players={effectivePlayers}
                   value={draft.harlotTargetId}
                   onChange={(id) => setDraft({ ...draft, harlotTargetId: id })}
                 />

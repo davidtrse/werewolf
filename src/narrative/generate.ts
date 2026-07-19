@@ -32,7 +32,8 @@ export function generateNightStory(entries: LogEntry[], players: Player[], night
   const deathEntries = entries.filter((e) => e.type.startsWith('death-'))
   const hasCupid = entries.some((e) => e.type === 'cupid-pair')
   const hasWolfSeal = entries.some((e) => e.type === 'wolf-sealed')
-  if (deathEntries.length === 0 && !hasCupid && !hasWolfSeal) {
+  const hasConvert = entries.some((e) => e.type.startsWith('convert-'))
+  if (deathEntries.length === 0 && !hasCupid && !hasWolfSeal && !hasConvert) {
     sentences.push(pick(TEMPLATES['no-death-night']))
   }
 
@@ -59,6 +60,8 @@ const SUMMARY_LABEL: Record<string, string> = {
   'death-lynch': '{a} bị dân làng treo cổ.',
   'death-custom': '{a} qua đời.',
   'cupid-pair': '{a} và {b} được Cupid se duyên.',
+  'convert-cursed': '{a} bị Sói cắn nhưng hoá Sói thay vì chết.',
+  'convert-alpha': '{a} bị Sói Chúa biến thành Sói thay vì bị giết.',
   'wolf-sealed': 'Bầy Sói bị phong ấn, không giết được ai đêm nay.',
   'lynch-none': 'Không ai bị treo cổ.',
 }
