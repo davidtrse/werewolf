@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { RoleDefinition } from '../types'
 import { RoleInfoModal } from './RoleInfoModal'
 
@@ -33,32 +34,34 @@ export function ScreenHeader({ title, subtitle, rolesInPlay, onStop }: Props) {
         </div>
       </div>
 
-      {confirmingStop && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-6">
-          <div className="w-full max-w-[380px] rounded-2xl bg-slate-900 p-5 text-center">
-            <p className="mb-4 text-slate-100">Dừng ván đấu ngay bây giờ? Bạn sẽ chuyển tới màn hình tổng kết.</p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmingStop(false)}
-                className="flex-1 rounded-xl border border-slate-700 py-2.5 text-slate-200"
-              >
-                Huỷ
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmingStop(false)
-                  onStop?.()
-                }}
-                className="flex-1 rounded-xl bg-red-700 py-2.5 font-medium text-white"
-              >
-                Dừng ván
-              </button>
+      {confirmingStop &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-6">
+            <div className="w-full max-w-[380px] rounded-2xl bg-slate-900 p-5 text-center">
+              <p className="mb-4 text-slate-100">Dừng ván đấu ngay bây giờ? Bạn sẽ chuyển tới màn hình tổng kết.</p>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingStop(false)}
+                  className="flex-1 rounded-xl border border-slate-700 py-2.5 text-slate-200"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmingStop(false)
+                    onStop?.()
+                  }}
+                  className="flex-1 rounded-xl bg-red-700 py-2.5 font-medium text-white"
+                >
+                  Dừng ván
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </header>
   )
 }
