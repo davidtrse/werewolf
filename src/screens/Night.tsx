@@ -5,7 +5,7 @@ import { ScreenHeader } from '../components/ScreenHeader'
 import { computeNightSteps } from '../engine/nightSteps'
 import { buildNight1Steps } from '../engine/night1Assignment'
 import { applyNightConversions, computeNightDeaths, resolveWolfVictimOutcome } from '../engine/resolveNight'
-import { createDeathQueue, hunterRevengeDeath, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
+import { createDeathQueue, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
 import { suggestWinner } from '../engine/winCondition'
 import { generateNightStory } from '../narrative/generate'
 
@@ -75,12 +75,11 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
       )
 
   const [stepIndex, setStepIndex] = useState(0)
-  const [draft, setDraft] = useState<NightActionState>({})
-  const [phase, setPhase] = useState<'stepping' | 'hunterPrompt' | 'result'>('stepping')
-  const [workingPlayers, setWorkingPlayers] = useState<Player[]>(game.players)
-  const [accLogs, setAccLogs] = useState<LogEntry[]>([])
-  const [queueState, setQueueState] = useState<DeathQueueState | null>(null)
-  const [hunterTarget, setHunterTarget] = useState<string | undefined>(undefined)
+  const [draft, setDraft] = useState<NightActionState>(() => {
+    const hunter = game.players.find((p) => p.alive && roles[p.roleId]?.passive?.includes('hunterRevenge'))
+    return hunter?.hunterRevengeTargetId ? { hunterRevengeTargetId: hunter.hunterRevengeTargetId } : {}
+  })
+  const [phase, setPhase] = useState<'stepping' | 'result'>('stepping')
   const [finalLogs, setFinalLogs] = useState<LogEntry[]>([])
   const [finalPlayers, setFinalPlayers] = useState<Player[]>([])
   const [winnerText, setWinnerText] = useState<string | null>(null)
@@ -136,14 +135,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
     const result = processDeathQueue(players, roles, qState, game.nightNumber, 0)
     const newLogs = [...logsSoFar, ...result.logEntries]
     if (result.wolfSealedNextNight) setWolfSealNext(result.wolfSealedNextNight)
-    if (result.state.awaitingHunterId) {
-      setWorkingPlayers(result.players)
-      setQueueState(result.state)
-      setAccLogs(newLogs)
-      setPhase('hunterPrompt')
-    } else {
-      finalize(result.players, newLogs)
-    }
+    finalize(result.players, newLogs)
   }
 
   function finalize(players: Player[], logs: LogEntry[]) {
@@ -206,6 +198,9 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
       if (alpha) alpha.usedPowers = [...alpha.usedPowers, 'alphaConvert']
     }
 
+    const hunter = players.find((p) => p.alive && roles[p.roleId]?.passive?.includes('hunterRevenge'))
+    if (hunter) hunter.hunterRevengeTargetId = draft.hunterRevengeTargetId
+
     const { players: convertedPlayers, victimSurvivesByConversion } = applyNightConversions(players, roles, draft)
     conversionInfoRef.current =
       victimSurvivesByConversion && draft.wolfTargetId
@@ -221,42 +216,6 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
     const deaths = computeNightDeaths(outcomePlayers, roles, draft, wolfVictimDiesNow, game.nightNumber)
     const qState = createDeathQueue(deaths)
     runQueue(outcomePlayers, qState, [])
-  }
-
-  function confirmHunterTarget() {
-    if (!queueState || !hunterTarget) return
-    const death = hunterRevengeDeath(queueState.awaitingHunterId!, hunterTarget)
-    const nextQueueState = { ...queueState, queue: [...queueState.queue, death], awaitingHunterId: null }
-    setHunterTarget(undefined)
-    runQueue(workingPlayers, nextQueueState, accLogs)
-  }
-
-  if (phase === 'hunterPrompt' && queueState) {
-    const hunter = workingPlayers.find((p) => p.id === queueState.awaitingHunterId)
-    return (
-      <div className="flex flex-1 flex-col gap-4 px-4 py-4">
-        <ScreenHeader title={`Đêm ${game.nightNumber}`} rolesInPlay={rolesInPlay} onStop={onStop} />
-        <div className="rounded-xl bg-slate-800 p-4">
-          <p className="mb-3 text-slate-100">
-            <strong>{hunter?.name}</strong> (Thợ săn) vừa qua đời. Chọn người bị bắn theo trước khi tắt thở:
-          </p>
-          <PlayerPicker
-            players={workingPlayers}
-            value={hunterTarget}
-            onChange={setHunterTarget}
-            excludeIds={hunter ? [hunter.id] : []}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={confirmHunterTarget}
-          disabled={!hunterTarget}
-          className="rounded-2xl bg-indigo-600 py-4 text-lg font-medium text-white disabled:opacity-40"
-        >
-          Xác nhận
-        </button>
-      </div>
-    )
   }
 
   if (phase === 'result') {
@@ -352,6 +311,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   const alphaAvailable = alivePlayers.find(
     (p) => roles[p.roleId]?.passive?.includes('alphaConvert') && !p.usedPowers.includes('alphaConvert'),
   )
+  const currentHunter = effectivePlayers.find((p) => roles[p.roleId]?.passive?.includes('hunterRevenge'))
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-4 py-4">
@@ -562,6 +522,21 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
                 </div>
               </>
             )}
+
+            {step.actionType === 'hunter' &&
+              (currentHunter && !currentHunter.alive ? (
+                <p className="text-slate-300">Thợ săn đã qua đời — không cần chọn người bắn theo nữa.</p>
+              ) : (
+                <>
+                  <p className="mb-2 text-slate-200">Nếu Thợ săn qua đời đêm nay, sẽ bắn theo ai?</p>
+                  <PlayerPicker
+                    players={effectivePlayers}
+                    value={draft.hunterRevengeTargetId}
+                    onChange={(id) => setDraft({ ...draft, hunterRevengeTargetId: id })}
+                    excludeIds={currentHunter ? [currentHunter.id] : []}
+                  />
+                </>
+              ))}
           </div>
 
         </>

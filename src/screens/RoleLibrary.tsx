@@ -17,6 +17,7 @@ const ACTION_LABEL: Record<ActionType, string> = {
   seer: 'Tiên tri (soi 1 người)',
   harlot: 'Gái điếm (thăm 1 người)',
   littleGirl: 'Cô Bé Tí Hí (từ đêm 2, có thể bị Sói phát hiện)',
+  hunter: 'Thợ săn (mỗi đêm chọn trước người bắn theo nếu chết)',
 }
 
 function blankRole(): RoleDefinition {

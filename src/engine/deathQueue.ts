@@ -3,11 +3,10 @@ import type { DeathEvent, LogEntry, Player, RoleDefinition } from '../types'
 export interface DeathQueueState {
   queue: DeathEvent[]
   resolved: DeathEvent[]
-  awaitingHunterId: string | null
 }
 
 export function createDeathQueue(initialDeaths: DeathEvent[]): DeathQueueState {
-  return { queue: [...initialDeaths], resolved: [], awaitingHunterId: null }
+  return { queue: [...initialDeaths], resolved: [] }
 }
 
 function makeLogEntry(
@@ -36,8 +35,12 @@ function nextLogId() {
 
 /**
  * Applies queued deaths one at a time, cascading chained effects (lovers,
- * hunter revenge). Stops and reports `awaitingHunterId` whenever a Hunter
- * dies, since the GM must pick a revenge target before the queue can continue.
+ * hunter revenge). The Hunter's revenge target is a standing pre-commitment
+ * (reconfirmed every night via the Hunter's own night step, see Night.tsx) —
+ * so when a Hunter dies, the chained kill fires immediately using whatever
+ * target they last locked in, with no GM prompt needed mid-queue. Revenge
+ * only fires on a NIGHT death — a Hunter lynched during the day takes no one
+ * with them.
  */
 export function processDeathQueue(
   players: Player[],
@@ -81,24 +84,22 @@ export function processDeathQueue(
       wolfSealedNextNight = night + 1
     }
 
-    if (role?.passive?.includes('hunterRevenge')) {
-      return {
-        players: workingPlayers,
-        state: { queue, resolved, awaitingHunterId: player.id },
-        logEntries,
-        wolfSealedNextNight,
+    if (night > 0 && role?.passive?.includes('hunterRevenge') && player.hunterRevengeTargetId) {
+      const target = workingPlayers.find((p) => p.id === player.hunterRevengeTargetId)
+      if (target && target.alive) {
+        queue.push({
+          playerId: target.id,
+          cause: 'hunterRevenge',
+          sourcePlayerId: player.id,
+        })
       }
     }
   }
 
   return {
     players: workingPlayers,
-    state: { queue, resolved, awaitingHunterId: null },
+    state: { queue, resolved },
     logEntries,
     wolfSealedNextNight,
   }
-}
-
-export function hunterRevengeDeath(hunterId: string, targetId: string): DeathEvent {
-  return { playerId: targetId, cause: 'hunterRevenge', sourcePlayerId: hunterId }
 }

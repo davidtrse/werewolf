@@ -12,6 +12,7 @@ export type ActionType =
   | 'seer'
   | 'harlot'
   | 'littleGirl'
+  | 'hunter'
 
 // Reactive powers resolved by the death-queue or wolf-victim resolution, not by a dedicated night step.
 export type PassiveEffect =
@@ -52,6 +53,8 @@ export interface Player {
   deathCause?: DeathCause
   /** Lực Sỹ: night number at which a delayed wolf-bite death should finalize. */
   pendingWolfDeathNight?: number
+  /** Thợ săn: standing pre-commitment — who to shoot if they die, reconfirmed every night. */
+  hunterRevengeTargetId?: string
 }
 
 export type DeathCause =
@@ -99,6 +102,7 @@ export interface NightActionState {
   seerTargetId?: string
   harlotTargetId?: string
   littleGirlCaught?: boolean
+  hunterRevengeTargetId?: string
 }
 
 export interface GameState {

@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { GameState, LogEntry, Player, RoleDefinition } from '../types'
 import { PlayerPicker } from '../components/PlayerPicker'
 import { ScreenHeader } from '../components/ScreenHeader'
-import { createDeathQueue, hunterRevengeDeath, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
+import { createDeathQueue, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
 import { suggestWinner } from '../engine/winCondition'
 import { generateDayStory } from '../narrative/generate'
 
@@ -23,16 +23,12 @@ interface Props {
 export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompleteDay }: Props) {
   const [lynchTargetId, setLynchTargetId] = useState<string | undefined>(undefined)
   const [submitted, setSubmitted] = useState(false)
-  const [phase, setPhase] = useState<'voting' | 'hunterPrompt' | 'result'>('voting')
-  const [workingPlayers, setWorkingPlayers] = useState<Player[]>(game.players)
-  const [queueState, setQueueState] = useState<DeathQueueState | null>(null)
-  const [hunterTarget, setHunterTarget] = useState<string | undefined>(undefined)
+  const [phase, setPhase] = useState<'voting' | 'result'>('voting')
   const [finalPlayers, setFinalPlayers] = useState<Player[]>([])
   const [finalLogs, setFinalLogs] = useState<LogEntry[]>([])
   const [winnerText, setWinnerText] = useState<string | null>(null)
 
   const alivePlayers = game.players.filter((p) => p.alive)
-  const pendingLogsRef = useRef<LogEntry[]>([])
   const dayStory = useMemo(
     () => generateDayStory(finalLogs, finalPlayers, game.dayNumber),
     [finalLogs, finalPlayers, game.dayNumber],
@@ -41,14 +37,7 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
   function runQueue(players: Player[], qState: DeathQueueState, logsSoFar: LogEntry[]) {
     const result = processDeathQueue(players, roles, qState, 0, game.dayNumber)
     const newLogs = [...logsSoFar, ...result.logEntries]
-    if (result.state.awaitingHunterId) {
-      setWorkingPlayers(result.players)
-      setQueueState(result.state)
-      setPhase('hunterPrompt')
-      pendingLogsRef.current = newLogs
-    } else {
-      finalize(result.players, newLogs)
-    }
+    finalize(result.players, newLogs)
   }
 
   function finalize(players: Player[], logs: LogEntry[]) {
@@ -78,42 +67,6 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
       game.players.map((p) => ({ ...p })),
       createDeathQueue(deaths),
       [],
-    )
-  }
-
-  function confirmHunterTarget() {
-    if (!queueState || !hunterTarget) return
-    const death = hunterRevengeDeath(queueState.awaitingHunterId!, hunterTarget)
-    const nextQueueState = { ...queueState, queue: [...queueState.queue, death], awaitingHunterId: null }
-    setHunterTarget(undefined)
-    runQueue(workingPlayers, nextQueueState, pendingLogsRef.current)
-  }
-
-  if (phase === 'hunterPrompt' && queueState) {
-    const hunter = workingPlayers.find((p) => p.id === queueState.awaitingHunterId)
-    return (
-      <div className="flex flex-1 flex-col gap-4 px-4 py-4">
-        <ScreenHeader title={`Ngày ${game.dayNumber}`} rolesInPlay={rolesInPlay} onStop={onStop} />
-        <div className="rounded-xl bg-slate-800 p-4">
-          <p className="mb-3 text-slate-100">
-            <strong>{hunter?.name}</strong> (Thợ săn) vừa qua đời. Chọn người bị bắn theo:
-          </p>
-          <PlayerPicker
-            players={workingPlayers}
-            value={hunterTarget}
-            onChange={setHunterTarget}
-            excludeIds={hunter ? [hunter.id] : []}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={confirmHunterTarget}
-          disabled={!hunterTarget}
-          className="rounded-2xl bg-indigo-600 py-4 text-lg font-medium text-white disabled:opacity-40"
-        >
-          Xác nhận
-        </button>
-      </div>
     )
   }
 

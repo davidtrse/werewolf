@@ -81,8 +81,8 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     name: 'Thợ săn',
     team: 'village',
     description:
-      'Khi chết (dù vào ban đêm hay bị dân làng treo cổ), được lập tức bắn chết một người khác.',
-    actionType: 'none',
+      'Mỗi đêm được hỏi trước: nếu qua đời, muốn bắn theo ai. Chỉ có hiệu lực nếu chết vào ban đêm — nếu bị dân làng treo cổ ban ngày thì không ai chết theo.',
+    actionType: 'hunter',
     nightOrder: 5,
     passive: ['hunterRevenge'],
   },

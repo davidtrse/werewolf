@@ -66,16 +66,45 @@ const SUMMARY_LABEL: Record<string, string> = {
   'lynch-none': 'Không ai bị treo cổ.',
 }
 
-/** Plain, skimmable timeline for the end-of-game screen — no prose, just the facts. */
-export function generateQuickSummary(log: LogEntry[], players: Player[], winnerText?: string | null): string[] {
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
-  const lines: string[] = []
+const NIGHT_FILLER = 'Không có ai bị hại.'
+const DAY_FILLER = 'Không ai bị treo cổ.'
 
-  for (const entry of log) {
-    const label = SUMMARY_LABEL[entry.type]
-    if (!label) continue
-    const period = entry.phase === 'night' ? `Đêm ${entry.night}` : `Ngày ${entry.day}`
-    lines.push(`${period}: ${fill(label, entry.playerIds.map(nameOf))}`)
+/**
+ * Plain, skimmable timeline for the end-of-game screen — no prose, just the
+ * facts. One line per night/day that actually happened (including a filler
+ * line for uneventful ones, e.g. Night 1 with no deaths), instead of one line
+ * per log entry — otherwise a night with three events would repeat its own
+ * "Đêm N:" prefix three times in a row.
+ */
+export function generateQuickSummary(
+  log: LogEntry[],
+  players: Player[],
+  nightNumber: number,
+  dayNumber: number,
+  winnerText?: string | null,
+): string[] {
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
+
+  function sentencesFor(entries: LogEntry[]): string[] {
+    return entries
+      .map((entry) => {
+        const label = SUMMARY_LABEL[entry.type]
+        return label ? fill(label, entry.playerIds.map(nameOf)) : null
+      })
+      .filter((s): s is string => Boolean(s))
+  }
+
+  const lines: string[] = []
+  for (let n = 1; n <= nightNumber; n++) {
+    const nightEntries = log.filter((e) => e.phase === 'night' && e.night === n)
+    const nightText = sentencesFor(nightEntries).join(' ') || NIGHT_FILLER
+    lines.push(`Đêm ${n}: ${nightText}`)
+
+    if (n <= dayNumber) {
+      const dayEntries = log.filter((e) => e.phase === 'day' && e.day === n)
+      const dayText = sentencesFor(dayEntries).join(' ') || DAY_FILLER
+      lines.push(`Ngày ${n}: ${dayText}`)
+    }
   }
 
   if (winnerText) lines.push(winnerText)

@@ -11,8 +11,8 @@ interface Props {
 
 export function Recap({ game, roles, onPlayAgain, onHome }: Props) {
   const summaryLines = useMemo(
-    () => generateQuickSummary(game.log, game.players, game.winnerText),
-    [game.log, game.players, game.winnerText],
+    () => generateQuickSummary(game.log, game.players, game.nightNumber, game.dayNumber, game.winnerText),
+    [game.log, game.players, game.nightNumber, game.dayNumber, game.winnerText],
   )
   const [copied, setCopied] = useState(false)
 
