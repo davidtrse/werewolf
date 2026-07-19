@@ -185,7 +185,9 @@ function App() {
         />
       )}
 
-      {screen === 'recap' && game && <Recap game={game} onPlayAgain={handlePlayAgain} onHome={handleReturnHome} />}
+      {screen === 'recap' && game && (
+        <Recap game={game} roles={rolesById} onPlayAgain={handlePlayAgain} onHome={handleReturnHome} />
+      )}
     </div>
   )
 }

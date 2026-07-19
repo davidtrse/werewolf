@@ -1,21 +1,10 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { GameState, LogEntry, Player, RoleDefinition } from '../types'
 import { PlayerPicker } from '../components/PlayerPicker'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { createDeathQueue, hunterRevengeDeath, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
 import { suggestWinner } from '../engine/winCondition'
-
-const CAUSE_LABEL: Record<string, string> = {
-  wolf: 'bị Sói cắn chết',
-  poison: 'trúng độc của Phù thủy',
-  lynch: 'bị dân làng treo cổ',
-  heartbreak: 'chết theo người yêu',
-  hunterRevenge: 'bị Thợ săn bắn theo',
-  whiteWolf: 'bị Sói Trắng ám sát',
-  delayedWolf: 'không qua khỏi vết cắn từ đêm trước (Lực Sỹ)',
-  caught: 'bị Sói phát hiện khi đang rình xem',
-  custom: 'qua đời',
-}
+import { generateDayStory } from '../narrative/generate'
 
 interface CompletionPatch {
   players: Player[]
@@ -44,6 +33,10 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
 
   const alivePlayers = game.players.filter((p) => p.alive)
   const pendingLogsRef = useRef<LogEntry[]>([])
+  const dayStory = useMemo(
+    () => generateDayStory(finalLogs, finalPlayers, game.dayNumber),
+    [finalLogs, finalPlayers, game.dayNumber],
+  )
 
   function runQueue(players: Player[], qState: DeathQueueState, logsSoFar: LogEntry[]) {
     const result = processDeathQueue(players, roles, qState, 0, game.dayNumber)
@@ -125,9 +118,6 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
   }
 
   if (phase === 'result') {
-    const newlyDead = finalPlayers.filter(
-      (p) => !p.alive && !game.players.find((gp) => gp.id === p.id && !gp.alive),
-    )
     return (
       <div className="flex flex-1 flex-col gap-4 px-4 py-4">
         <ScreenHeader
@@ -136,17 +126,7 @@ export function Day({ game, roles, rolesInPlay, onStop, onDeclareWinner, onCompl
           onStop={() => onStop({ players: finalPlayers, newLogEntries: finalLogs })}
         />
         <div className="rounded-xl bg-slate-800 p-4">
-          {newlyDead.length === 0 ? (
-            <p className="text-slate-200">Không ai bị treo cổ hôm nay.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {newlyDead.map((p) => (
-                <li key={p.id} className="text-slate-100">
-                  💀 <strong>{p.name}</strong> — {CAUSE_LABEL[p.deathCause ?? 'custom']}
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="whitespace-pre-line text-base leading-relaxed text-slate-100">{dayStory}</p>
         </div>
 
         {winnerText && (

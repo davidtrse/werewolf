@@ -8,7 +8,17 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Không có khả năng đặc biệt. Ban ngày dùng lý lẽ và lá phiếu để tìm ra Sói.',
     actionType: 'none',
-    nightOrder: null,
+    nightOrder: 1000,
+  },
+  {
+    id: 'cursed',
+    name: 'Bán Sói / Người bị nguyền',
+    team: 'village',
+    description:
+      'Ban đầu thuộc phe Dân làng. Nếu bị Sói cắn trúng, thay vì chết sẽ biến thành Sói và gia nhập phe Sói. Đêm sau khi bầy Sói thức dậy, quản trò nên khéo léo chạm vào người này để báo riêng rằng họ đã hoá Sói.',
+    actionType: 'none',
+    nightOrder: 1,
+    passive: ['cursedConvert'],
   },
   {
     id: 'wolf',
@@ -17,7 +27,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Mỗi đêm, cùng các Sói khác thức dậy và chọn một người để cắn chết.',
     actionType: 'wolfKill',
-    nightOrder: 40,
+    nightOrder: 1,
   },
   {
     id: 'alpha-wolf',
@@ -26,7 +36,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Thức dậy cùng bầy Sói để chọn nạn nhân. Một lần duy nhất trong ván, thay vì giết, có thể biến nạn nhân thành Sói (nạn nhân sống nhưng bí mật gia nhập phe Sói).',
     actionType: 'wolfKill',
-    nightOrder: 40,
+    nightOrder: 0,
     passive: ['alphaConvert'],
   },
   {
@@ -36,17 +46,10 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Cách một đêm lại thức riêng một mình, có thể giết một Sói khác. Chơi một mình: chỉ thắng khi là người duy nhất còn sống sót.',
     actionType: 'whiteWolf',
-    nightOrder: 10,
+    nightOrder: 1,
     everyOtherNight: true,
   },
-  {
-    id: 'seer',
-    name: 'Tiên tri',
-    team: 'village',
-    description: 'Mỗi đêm được soi để biết một người chơi có phải là Sói hay không.',
-    actionType: 'seer',
-    nightOrder: 60,
-  },
+  
   {
     id: 'guard',
     name: 'Bảo vệ',
@@ -54,7 +57,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Mỗi đêm chọn một người để bảo vệ khỏi Sói (không được chọn trùng người vừa bảo vệ đêm trước).',
     actionType: 'guard',
-    nightOrder: 20,
+    nightOrder: 2,
   },
   {
     id: 'witch',
@@ -63,7 +66,15 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Có một bình thuốc cứu (giải cứu nạn nhân của Sói) và một bình thuốc độc (giết một người bất kỳ), mỗi loại chỉ dùng được một lần trong ván.',
     actionType: 'witch',
-    nightOrder: 50,
+    nightOrder: 3,
+  },
+  {
+    id: 'seer',
+    name: 'Tiên tri',
+    team: 'village',
+    description: 'Mỗi đêm được soi để biết một người chơi có phải là Sói hay không.',
+    actionType: 'seer',
+    nightOrder: 4,
   },
   {
     id: 'hunter',
@@ -72,7 +83,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Khi chết (dù vào ban đêm hay bị dân làng treo cổ), được lập tức bắn chết một người khác.',
     actionType: 'none',
-    nightOrder: null,
+    nightOrder: 5,
     passive: ['hunterRevenge'],
   },
   {
@@ -82,18 +93,8 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Chỉ đêm đầu tiên, chọn hai người trở thành một cặp đôi. Nếu một người trong cặp chết, người còn lại chết theo vì đau khổ.',
     actionType: 'cupid',
-    nightOrder: 5,
+    nightOrder: -1,
     oncePerGame: true,
-  },
-  {
-    id: 'cursed',
-    name: 'Bán Sói / Người bị nguyền',
-    team: 'village',
-    description:
-      'Ban đầu thuộc phe Dân làng. Nếu bị Sói cắn trúng, thay vì chết sẽ biến thành Sói và gia nhập phe Sói. Đêm sau khi bầy Sói thức dậy, quản trò nên khéo léo chạm vào người này để báo riêng rằng họ đã hoá Sói.',
-    actionType: 'none',
-    nightOrder: null,
-    passive: ['cursedConvert'],
   },
   {
     id: 'harlot',
@@ -102,7 +103,7 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Mỗi đêm bí mật đi thăm một người. Nếu người đó bị Sói giết trong đêm, Gái điếm cũng chết theo.',
     actionType: 'harlot',
-    nightOrder: 70,
+    nightOrder: 10,
   },
   {
     id: 'strongman',
@@ -111,7 +112,8 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Nếu bị Sói cắn, không chết ngay mà sống sót thêm 1 ngày nữa — sẽ tắt thở khi kết quả đêm kế tiếp được công bố (trừ khi đêm đó lại được Bảo vệ/Phù thủy/Già Làng cứu).',
     actionType: 'none',
-    nightOrder: null,
+    nightOrder: 10,
+    oncePerGame: true,
     passive: ['delayedWolfBite'],
   },
   {
@@ -121,7 +123,8 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Nếu bị Sói giết, đêm kế tiếp bầy Sói không thể giết được ai (bị phong ấn 1 đêm).',
     actionType: 'none',
-    nightOrder: null,
+    nightOrder: 10,
+    oncePerGame: true,
     passive: ['sealsWolvesOnDeath'],
   },
   {
@@ -131,7 +134,8 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Khi biểu quyết ban ngày, lá phiếu của Trưởng Làng được tính là 2 phiếu (quản trò tự cộng khi kiểm phiếu ngoài đời trước khi nhập kết quả vào app).',
     actionType: 'none',
-    nightOrder: null,
+    oncePerGame: true,
+    nightOrder: 10,
   },
   {
     id: 'little-girl',
@@ -140,16 +144,17 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
     description:
       'Từ đêm thứ 2, được hé mắt nhìn trộm khi bầy Sói thức dậy. Nếu bị Sói phát hiện, chết ngay lập tức (Sói không tốn lượt cắn để giết) — cái chết này Bảo vệ không che được, Phù thủy không dùng bình cứu được.',
     actionType: 'littleGirl',
-    nightOrder: 45,
+    nightOrder: 7,
     activeFromNight: 2,
   },
   {
     id: 'elder',
     name: 'Già Làng',
     team: 'village',
-    description: 'Tránh được 1 lần cắn của Sói trong suốt ván (dùng 1 lần duy nhất).',
+    description: 'Tránh được 1 lần cắn của Sói trong suốt ván.',
     actionType: 'none',
-    nightOrder: null,
+    oncePerGame: true,
+    nightOrder: 10,
     passive: ['elderImmunity'],
   },
 ]

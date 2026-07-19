@@ -7,22 +7,13 @@ import { buildNight1Steps } from '../engine/night1Assignment'
 import { applyNightConversions, computeNightDeaths, resolveWolfVictimOutcome } from '../engine/resolveNight'
 import { createDeathQueue, hunterRevengeDeath, processDeathQueue, type DeathQueueState } from '../engine/deathQueue'
 import { suggestWinner } from '../engine/winCondition'
-
-const CAUSE_LABEL: Record<string, string> = {
-  wolf: 'bị Sói cắn chết',
-  poison: 'trúng độc của Phù thủy',
-  heartbreak: 'chết theo người yêu',
-  hunterRevenge: 'bị Thợ săn bắn theo',
-  whiteWolf: 'bị Sói Trắng ám sát',
-  delayedWolf: 'không qua khỏi vết cắn từ đêm trước (Lực Sỹ)',
-  caught: 'bị Sói phát hiện khi đang rình xem',
-  custom: 'qua đời',
-}
+import { generateNightStory } from '../narrative/generate'
 
 interface RenderStep {
   key: string
   actionType: string
-  roles: RoleDefinition[]
+  contributingRoles: RoleDefinition[]
+  assignRoles: RoleDefinition[]
   needsAssignment: boolean
 }
 
@@ -50,33 +41,40 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   const needsInitialAssignment = game.nightNumber === 1 && game.players.some((p) => p.roleId === '')
 
   const [assignments, setAssignments] = useState<Record<string, string>>({})
+  const [stepDraft, setStepDraft] = useState<Record<string, (string | undefined)[]>>({})
 
-  const effectivePlayers = useMemo(
-    () => game.players.map((p) => ({ ...p, roleId: assignments[p.id] ?? p.roleId })),
-    [game.players, assignments],
-  )
+  // Merge in the CURRENT step's in-progress picks too, not just committed assignments,
+  // so the action UI below (e.g. the wolf-kill victim picker) reacts live as the GM
+  // fills in who's who — no need to confirm assignment before acting on it.
+  const effectivePlayers = useMemo(() => {
+    const draftAssignments: Record<string, string> = {}
+    for (const [roleId, slots] of Object.entries(stepDraft)) {
+      for (const playerId of slots) {
+        if (playerId) draftAssignments[playerId] = roleId
+      }
+    }
+    return game.players.map((p) => ({ ...p, roleId: draftAssignments[p.id] ?? assignments[p.id] ?? p.roleId }))
+  }, [game.players, assignments, stepDraft])
 
   const steps: RenderStep[] = needsInitialAssignment
     ? buildNight1Steps(game.selectedRoles, Object.values(roles)).map((s) => ({
         key: s.key,
         actionType: s.actionType,
-        roles: s.contributingRoles,
+        contributingRoles: s.contributingRoles,
+        assignRoles: s.assignRoles,
         needsAssignment: s.needsAssignment,
       }))
     : computeNightSteps(effectivePlayers, roles, game.nightNumber, game.witchPotions, game.wolfSealedNight).map(
         (s) => ({
           key: s.actionType,
           actionType: s.actionType,
-          roles: s.roleIds.map((id) => roles[id]).filter((r): r is RoleDefinition => Boolean(r)),
+          contributingRoles: s.roleIds.map((id) => roles[id]).filter((r): r is RoleDefinition => Boolean(r)),
+          assignRoles: [],
           needsAssignment: false,
         }),
       )
 
   const [stepIndex, setStepIndex] = useState(0)
-  const [subPhase, setSubPhase] = useState<'assigning' | 'acting'>(() =>
-    steps[0]?.needsAssignment ? 'assigning' : 'acting',
-  )
-  const [stepDraft, setStepDraft] = useState<Record<string, (string | undefined)[]>>({})
   const [draft, setDraft] = useState<NightActionState>({})
   const [phase, setPhase] = useState<'stepping' | 'hunterPrompt' | 'result'>('stepping')
   const [workingPlayers, setWorkingPlayers] = useState<Player[]>(game.players)
@@ -88,11 +86,15 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   const [winnerText, setWinnerText] = useState<string | null>(null)
   const [wolfSealNext, setWolfSealNext] = useState<number | null>(null)
 
+  const nightStory = useMemo(
+    () => generateNightStory(finalLogs, finalPlayers, game.nightNumber),
+    [finalLogs, finalPlayers, game.nightNumber],
+  )
+
   const alivePlayers = effectivePlayers.filter((p) => p.alive)
 
   function goToStep(index: number) {
     setStepIndex(index)
-    setSubPhase(steps[index]?.needsAssignment ? 'assigning' : 'acting')
     setStepDraft({})
   }
 
@@ -120,32 +122,10 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   }
 
   function allSlotsFilled(step: RenderStep): boolean {
-    return step.roles.every((role) => {
+    return step.assignRoles.every((role) => {
       const slots = stepDraft[role.id] ?? []
       return slots.length === countFor(role.id) && slots.every(Boolean)
     })
-  }
-
-  function confirmAssignment() {
-    const step = steps[stepIndex]
-    const nextAssignments = { ...assignments }
-    for (const role of step.roles) {
-      for (const playerId of stepDraft[role.id] ?? []) {
-        if (playerId) nextAssignments[playerId] = role.id
-      }
-    }
-    setAssignments(nextAssignments)
-
-    if (step.actionType === 'none') {
-      if (stepIndex === steps.length - 1) {
-        startResolution(nextAssignments)
-      } else {
-        goToStep(stepIndex + 1)
-      }
-    } else {
-      setStepDraft({})
-      setSubPhase('acting')
-    }
   }
 
   function runQueue(players: Player[], qState: DeathQueueState, logsSoFar: LogEntry[]) {
@@ -262,7 +242,6 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
   }
 
   if (phase === 'result') {
-    const deaths = finalPlayers.filter((p) => !p.alive && !game.players.find((gp) => gp.id === p.id && !gp.alive))
     return (
       <div className="flex flex-1 flex-col gap-4 px-4 py-4">
         <ScreenHeader
@@ -270,23 +249,8 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
           rolesInPlay={rolesInPlay}
           onStop={() => onStop({ players: finalPlayers, newLogEntries: finalLogs })}
         />
-        {wolfSealedTonight && (
-          <div className="rounded-xl border border-slate-600 bg-slate-800/60 p-3 text-sm text-slate-300">
-            🔒 Bầy Sói bị phong ấn đêm nay (do Con Bệnh) — không thể giết ai.
-          </div>
-        )}
         <div className="rounded-xl bg-slate-800 p-4">
-          {deaths.length === 0 ? (
-            <p className="text-slate-200">Không ai chết trong đêm nay.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {deaths.map((p) => (
-                <li key={p.id} className="text-slate-100">
-                  💀 <strong>{p.name}</strong> — {CAUSE_LABEL[p.deathCause ?? 'custom']}
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="whitespace-pre-line text-base leading-relaxed text-slate-100">{nightStory}</p>
         </div>
 
         {winnerText && (
@@ -339,10 +303,22 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
 
   const step = steps[stepIndex]
   const isLastStep = stepIndex === steps.length - 1
+  const canConfirm = step.needsAssignment ? allSlotsFilled(step) : true
 
-  function next() {
+  function confirmStep() {
+    let nextAssignments = assignments
+    if (step.needsAssignment) {
+      nextAssignments = { ...assignments }
+      for (const role of step.assignRoles) {
+        for (const playerId of stepDraft[role.id] ?? []) {
+          if (playerId) nextAssignments[playerId] = role.id
+        }
+      }
+      setAssignments(nextAssignments)
+    }
+
     if (isLastStep) {
-      startResolution()
+      startResolution(nextAssignments)
     } else {
       goToStep(stepIndex + 1)
     }
@@ -358,7 +334,7 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
     <div className="flex flex-1 flex-col gap-4 px-4 py-4">
       <ScreenHeader
         title={`Đêm ${game.nightNumber}`}
-        subtitle={`Bước ${stepIndex + 1}/${steps.length}: ${step.roles.map((r) => r.name).join(', ')}`}
+        subtitle={`Bước ${stepIndex + 1}/${steps.length}: ${step.contributingRoles.map((r) => r.name).join(', ')}`}
         rolesInPlay={rolesInPlay}
         onStop={onStop}
       />
@@ -369,14 +345,16 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
         </div>
       )}
 
-      {step.needsAssignment && subPhase === 'assigning' && (
+      {step.needsAssignment && (
         <div className="rounded-xl bg-slate-800 p-4">
           <p className="mb-3 text-slate-200">
-            {step.key === 'wolf-team-reveal'
-              ? 'Cả phe Sói mở mắt nhận nhau. Xác nhận ai đang cầm từng vai:'
-              : `${step.roles.map((r) => r.name).join(', ')} thức dậy lần đầu. Xác nhận ai đang cầm vai này:`}
+            {step.assignRoles.some((r) => r.team === 'wolf')
+              ? 'Cả phe Sói mở mắt nhận nhau. Xác nhận ai đang cầm từng vai, rồi quyết định luôn bên dưới:'
+              : `${step.assignRoles.map((r) => r.name).join(', ')} thức dậy lần đầu. Xác nhận ai đang cầm vai này${
+                  step.actionType !== 'none' ? ', rồi hành động luôn bên dưới' : ''
+                }:`}
           </p>
-          {step.roles.map((role) => (
+          {step.assignRoles.map((role) => (
             <div key={role.id} className="mb-4 last:mb-0">
               <p className="mb-1 text-sm text-slate-400">
                 {role.name} ({countFor(role.id)} người)
@@ -394,18 +372,10 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
               </div>
             </div>
           ))}
-          <button
-            type="button"
-            onClick={confirmAssignment}
-            disabled={!allSlotsFilled(step)}
-            className="mt-2 w-full rounded-xl bg-indigo-600 py-3 font-medium text-white disabled:opacity-40"
-          >
-            Xác nhận vai trò
-          </button>
         </div>
       )}
 
-      {subPhase === 'acting' && (
+      {step.actionType !== 'none' && (
         <>
           <div className="rounded-xl bg-slate-800 p-4">
             {step.actionType === 'cupid' && (
@@ -572,15 +542,17 @@ export function Night({ game, roles, rolesInPlay, onStop, onCompleteNight }: Pro
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={next}
-            className="rounded-2xl bg-indigo-600 py-4 text-lg font-medium text-white"
-          >
-            {isLastStep ? 'Xong đêm nay — Xem kết quả' : 'Tiếp theo'}
-          </button>
         </>
       )}
+
+      <button
+        type="button"
+        onClick={confirmStep}
+        disabled={!canConfirm}
+        className="rounded-2xl bg-indigo-600 py-4 text-lg font-medium text-white disabled:opacity-40"
+      >
+        {isLastStep ? 'Xong đêm nay — Xem kết quả' : step.actionType === 'none' ? 'Xác nhận vai trò' : 'Tiếp theo'}
+      </button>
     </div>
   )
 }

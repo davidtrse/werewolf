@@ -11,49 +11,70 @@ function fill(template: string, names: string[], n?: number): string {
   return out
 }
 
-export function generateStory(
-  log: LogEntry[],
-  players: Player[],
-  winnerText?: string | null,
-): string {
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
-  const paragraphs: string[] = [pick(TEMPLATES['game-start'])]
-
-  const order: string[] = []
-  const byPeriod = new Map<string, LogEntry[]>()
-  for (const entry of log) {
-    const key = entry.phase === 'night' ? `night-${entry.night}` : `day-${entry.day}`
-    if (!byPeriod.has(key)) {
-      byPeriod.set(key, [])
-      order.push(key)
-    }
-    byPeriod.get(key)!.push(entry)
-  }
-
-  for (const key of order) {
-    const entries = byPeriod.get(key)!
-    const isNight = key.startsWith('night')
-    const num = Number(key.split('-')[1])
-    const sentences: string[] = []
-
-    if (isNight) sentences.push(fill(pick(TEMPLATES['night-start']), [], num))
-
-    const deathEntries = entries.filter((e) => e.type.startsWith('death-'))
-    const hasCupid = entries.some((e) => e.type === 'cupid-pair')
-    if (isNight && deathEntries.length === 0 && !hasCupid) {
-      sentences.push(pick(TEMPLATES['no-death-night']))
-    }
-
-    for (const entry of entries) {
+function narrateEntries(entries: LogEntry[], nameOf: (id: string) => string): string[] {
+  return entries
+    .map((entry) => {
       const templates = TEMPLATES[entry.type]
-      if (!templates) continue
-      sentences.push(fill(pick(templates), entry.playerIds.map(nameOf)))
-    }
+      if (!templates) return null
+      return fill(pick(templates), entry.playerIds.map(nameOf))
+    })
+    .filter((s): s is string => Boolean(s))
+}
 
-    if (sentences.length > 0) paragraphs.push(sentences.join(' '))
+/** Narrates a single night's events — used right after a night resolves, not just at game end. */
+export function generateNightStory(entries: LogEntry[], players: Player[], nightNumber: number): string {
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
+  const sentences: string[] = []
+
+  if (nightNumber === 1) sentences.push(pick(TEMPLATES['game-start']))
+  sentences.push(fill(pick(TEMPLATES['night-start']), [], nightNumber))
+
+  const deathEntries = entries.filter((e) => e.type.startsWith('death-'))
+  const hasCupid = entries.some((e) => e.type === 'cupid-pair')
+  const hasWolfSeal = entries.some((e) => e.type === 'wolf-sealed')
+  if (deathEntries.length === 0 && !hasCupid && !hasWolfSeal) {
+    sentences.push(pick(TEMPLATES['no-death-night']))
   }
 
-  if (winnerText) paragraphs.push(winnerText)
+  sentences.push(...narrateEntries(entries, nameOf))
+  return sentences.join(' ')
+}
 
-  return paragraphs.join('\n\n')
+/** Narrates a single day's vote/lynch outcome — used right after a day resolves. */
+export function generateDayStory(entries: LogEntry[], players: Player[], dayNumber: number): string {
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
+  const sentences: string[] = [fill(pick(TEMPLATES['day-start']), [], dayNumber)]
+  sentences.push(...narrateEntries(entries, nameOf))
+  return sentences.join(' ')
+}
+
+const SUMMARY_LABEL: Record<string, string> = {
+  'death-wolf': '{a} bị Sói cắn chết.',
+  'death-poison': '{a} trúng độc.',
+  'death-heartbreak': '{a} chết theo người yêu.',
+  'death-hunterRevenge': '{a} bị Thợ săn bắn theo.',
+  'death-whiteWolf': '{a} bị Sói Trắng giết.',
+  'death-delayedWolf': '{a} qua đời vì vết cắn từ đêm trước (Lực Sỹ).',
+  'death-caught': '{a} bị Sói phát hiện khi đang rình xem.',
+  'death-lynch': '{a} bị dân làng treo cổ.',
+  'death-custom': '{a} qua đời.',
+  'cupid-pair': '{a} và {b} được Cupid se duyên.',
+  'wolf-sealed': 'Bầy Sói bị phong ấn, không giết được ai đêm nay.',
+  'lynch-none': 'Không ai bị treo cổ.',
+}
+
+/** Plain, skimmable timeline for the end-of-game screen — no prose, just the facts. */
+export function generateQuickSummary(log: LogEntry[], players: Player[], winnerText?: string | null): string[] {
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'một người chơi'
+  const lines: string[] = []
+
+  for (const entry of log) {
+    const label = SUMMARY_LABEL[entry.type]
+    if (!label) continue
+    const period = entry.phase === 'night' ? `Đêm ${entry.night}` : `Ngày ${entry.day}`
+    lines.push(`${period}: ${fill(label, entry.playerIds.map(nameOf))}`)
+  }
+
+  if (winnerText) lines.push(winnerText)
+  return lines
 }

@@ -1,23 +1,24 @@
 import { useMemo, useState } from 'react'
-import type { GameState } from '../types'
-import { generateStory } from '../narrative/generate'
+import type { GameState, RoleDefinition } from '../types'
+import { generateQuickSummary } from '../narrative/generate'
 
 interface Props {
   game: GameState
+  roles: Record<string, RoleDefinition>
   onPlayAgain: () => void
   onHome: () => void
 }
 
-export function Recap({ game, onPlayAgain, onHome }: Props) {
-  const story = useMemo(
-    () => generateStory(game.log, game.players, game.winnerText),
+export function Recap({ game, roles, onPlayAgain, onHome }: Props) {
+  const summaryLines = useMemo(
+    () => generateQuickSummary(game.log, game.players, game.winnerText),
     [game.log, game.players, game.winnerText],
   )
   const [copied, setCopied] = useState(false)
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(story)
+      await navigator.clipboard.writeText(summaryLines.join('\n'))
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -32,8 +33,18 @@ export function Recap({ game, onPlayAgain, onHome }: Props) {
       </h1>
 
       <div className="rounded-xl bg-slate-800 p-4">
-        <h2 className="mb-2 font-medium text-slate-300">📖 Kể chuyện</h2>
-        <p className="whitespace-pre-line text-base leading-relaxed text-slate-100">{story}</p>
+        <h2 className="mb-2 font-medium text-slate-300">Tóm tắt ván đấu</h2>
+        {summaryLines.length === 0 ? (
+          <p className="text-sm text-slate-400">Chưa có sự kiện nào xảy ra.</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {summaryLines.map((line, i) => (
+              <li key={i} className="text-sm text-slate-200">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <button
@@ -48,9 +59,14 @@ export function Recap({ game, onPlayAgain, onHome }: Props) {
         <summary className="cursor-pointer font-medium text-slate-300">Xem lại vai trò từng người</summary>
         <ul className="mt-3 flex flex-col gap-2">
           {game.players.map((p) => (
-            <li key={p.id} className="flex justify-between text-sm text-slate-200">
+            <li key={p.id} className="flex items-center justify-between text-sm text-slate-200">
               <span>{p.name}</span>
-              <span className="text-slate-400">{p.alive ? 'Còn sống' : 'Đã chết'}</span>
+              <span className="flex items-center gap-2">
+                <span className="text-slate-300">{roles[p.roleId]?.name ?? '—'}</span>
+                <span className={p.alive ? 'text-emerald-400' : 'text-slate-500'}>
+                  {p.alive ? 'Còn sống' : 'Đã chết'}
+                </span>
+              </span>
             </li>
           ))}
         </ul>
