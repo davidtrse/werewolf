@@ -107,10 +107,10 @@ export const DEFAULT_ROLES: RoleDefinition[] = [
   },
   {
     id: 'strongman',
-    name: 'Lực Sỹ',
+    name: 'Người cứng cỏi',
     team: 'village',
     description:
-      'Nếu bị Sói cắn, không chết ngay mà sống sót thêm 1 ngày nữa — sẽ tắt thở khi kết quả đêm kế tiếp được công bố (trừ khi đêm đó lại được Bảo vệ/Phù thủy/Già Làng cứu).',
+      'Nếu bị Sói cắn, không chết ngay mà sống sót thêm 1 ngày nữa — sẽ tắt thở khi kết quả đêm kế tiếp được công bố.',
     actionType: 'none',
     nightOrder: 10,
     oncePerGame: true,
