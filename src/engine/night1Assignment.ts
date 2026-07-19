@@ -42,7 +42,11 @@ export function buildNight1Steps(
   const wolfTeamRoles = selected.filter((r) => r.team === 'wolf')
   const wolfActionRoles = wolfTeamRoles.filter((r) => r.actionType !== 'none')
 
-  const activeRoles = selected.filter((r) => r.actionType !== 'none')
+  // Roles whose action only kicks in from a later night (e.g. Cô Bé Tí Hí, night 2+)
+  // still need to be assigned to a player tonight — just with no action UI yet.
+  const isDeferred = (r: RoleDefinition) => (r.activeFromNight ?? 1) > 1
+
+  const activeRoles = selected.filter((r) => r.actionType !== 'none' && !isDeferred(r))
   const groups = new Map<ActionType, RoleDefinition[]>()
   for (const role of activeRoles) {
     if (!groups.has(role.actionType)) groups.set(role.actionType, [])
@@ -77,7 +81,7 @@ export function buildNight1Steps(
     })
   }
 
-  for (const role of selected.filter((r) => r.actionType === 'none')) {
+  for (const role of selected.filter((r) => r.actionType === 'none' || isDeferred(r))) {
     steps.push({
       key: role.id,
       actionType: 'none',
