@@ -15,8 +15,15 @@ export function computeNightSteps(
 ): NightStep[] {
   const contributing = new Map<ActionType, Set<string>>()
 
+  // Recurring roles keep getting "called" every night even after their holder
+  // has died — the GM still announces the role and waits, purely so the
+  // absence of a call doesn't out that player as dead to the rest of the
+  // table. Roles with actionType 'none' (villager, and every once-per-game
+  // passive-only role: cursed, hunter, strongman, sick-patient,
+  // village-chief, elder) never had a nightly call to begin with, and Cupid
+  // is excluded below by the night-1-only check — so no separate "once only"
+  // exclusion list is needed here.
   for (const p of players) {
-    if (!p.alive) continue
     const role = roles[p.roleId]
     if (!role || role.actionType === 'none') continue
     if (role.actionType === 'cupid' && nightNumber !== 1) continue
